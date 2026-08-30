@@ -1,0 +1,29 @@
+{
+	"name": "share-worker",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy",
+		"test": "vitest",
+		"typecheck": "tsc --noEmit",
+		"cf-typegen": "wrangler types"
+	},
+	"devDependencies": {
+		"@cloudflare/vitest-pool-workers": "^0.8.19",
+		"@types/node": "^24.7.1",
+		"drizzle-kit": "^0.31.10",
+		"typescript": "^5.5.2",
+		"vitest": "~3.2.0",
+		"wrangler": "^4.28.1"
+	},
+	"dependencies": {
+		"@better-auth/agent-auth": "^0.6.2",
+		"@polar-sh/better-auth": "^1.8.4",
+		"@polar-sh/sdk": "^0.48.1",
+		"better-auth": "^1.6.20",
+		"drizzle-orm": "^0.45.2"
+	}
+}

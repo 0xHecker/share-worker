@@ -1,0 +1,28 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "share-worker",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-08-10",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "vibesearch-shares",
+			"database_id": "1dc66d9b-afe1-41de-b23d-bd8652ffa480",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "R2",
+			"bucket_name": "vibesearch",
+			"preview_bucket_name": "vibesearch-preview"
+		}
+	],
+	"vars": {
+		"PUBLIC_SHARE_BASE_URL": "https://share.watermelons.workers.dev"
+	}
+}
