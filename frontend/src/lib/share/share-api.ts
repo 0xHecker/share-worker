@@ -112,9 +112,13 @@ export const getPublicShare = createServerFn({ method: "GET" })
 				return result;
 			}
 			if (response.status === 410) {
+				// Expired and revoked links both answer 410; the code says which.
+				const code = await response
+					.json()
+					.then((body) => (body as { error?: string }).error, () => undefined);
 				const result: PublicShareResponse = {
 					status: "revoked",
-					error: "SHARE_REVOKED",
+					error: code === "SHARE_EXPIRED" ? "SHARE_EXPIRED" : "SHARE_REVOKED",
 				};
 				return result;
 			}

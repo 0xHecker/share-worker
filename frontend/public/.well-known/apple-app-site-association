@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_APPLE_TEAM_ID.app.vibesearch.mobile"],
+        "components": [{ "/": "/s/*", "comment": "Shared saves open in the app" }]
+      }
+    ]
+  }
+}

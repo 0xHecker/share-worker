@@ -127,7 +127,7 @@ export type PublicShareResponse =
 	  }
 	| {
 			status: "revoked";
-			error: "SHARE_REVOKED";
+			error: "SHARE_REVOKED" | "SHARE_EXPIRED";
 	  }
 	| {
 			status: "not_found";

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { OpenInApp } from "#/components/OpenInApp";
 import { PinGate } from "#/components/PinGate";
 import { ShareView } from "#/components/ShareView";
 import { getPublicShare } from "#/lib/share/share-api";
@@ -74,12 +75,15 @@ function PublicShareRoute() {
 
 	if (active) {
 		return (
-			<ShareView
-				snapshot={active.snapshot}
-				title={active.share.title}
-				description={active.share.description}
-				createdAt={active.share.createdAt}
-			/>
+			<>
+				<OpenInApp token={params.token} />
+				<ShareView
+					snapshot={active.snapshot}
+					title={active.share.title}
+					description={active.share.description}
+					createdAt={active.share.createdAt}
+				/>
+			</>
 		);
 	}
 
@@ -88,7 +92,7 @@ function PublicShareRoute() {
 	}
 
 	if (payload.status === "revoked") {
-		return <RevokedShare />;
+		return <RevokedShare expired={payload.error === "SHARE_EXPIRED"} />;
 	}
 
 	if (payload.status === "not_found") {
@@ -121,17 +125,19 @@ function AboutLink() {
 	);
 }
 
-function RevokedShare() {
+function RevokedShare({ expired = false }: { expired?: boolean }) {
 	return (
 		<main className="page-wrap px-4 pb-12 pt-20 text-center">
 			<p className="island-kicker mb-2 text-foreground-tertiary">
 				Vibe Search · Share
 			</p>
 			<h1 className="display-title text-3xl font-semibold text-foreground-neutral">
-				This link has been revoked
+				{expired ? "This link has expired" : "This link has been revoked"}
 			</h1>
 			<p className="mx-auto mt-3 max-w-xl text-sm text-foreground-secondary">
-				The owner removed this share, so it no longer serves the snapshot.
+				{expired
+					? "The owner set this link to stop working after a time. Ask them for a new one."
+					: "The owner removed this share, so it no longer serves the snapshot."}
 			</p>
 			<AboutLink />
 		</main>
