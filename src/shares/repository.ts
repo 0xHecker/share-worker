@@ -219,6 +219,32 @@ export async function incrementShareViews(env: Env, shareId: string, isNewUnique
 		.where(eq(shares.id, shareId));
 }
 
+/**
+ * Erase an owner and everything it shared: snapshots, versions, view counts and
+ * the owner row. Used when the account that owns the token is deleted.
+ */
+export async function eraseOwner(env: Env, ownerId: string): Promise<{ shares: number; objects: number }> {
+	let objects = 0;
+	let cursor: string | undefined;
+	do {
+		const page = await env.R2.list({ prefix: `shares/${ownerId}/`, cursor });
+		if (page.objects.length) {
+			await env.R2.delete(page.objects.map((object) => object.key));
+			objects += page.objects.length;
+		}
+		cursor = page.truncated ? page.cursor : undefined;
+	} while (cursor);
+	const owned = 'select id from shares where owner_id = ?';
+	const results = await env.DB.batch([
+		env.DB.prepare(`delete from share_view_daily where share_id in (${owned})`).bind(ownerId),
+		env.DB.prepare(`delete from share_unique_viewers where share_id in (${owned})`).bind(ownerId),
+		env.DB.prepare(`delete from share_versions where share_id in (${owned})`).bind(ownerId),
+		env.DB.prepare('delete from shares where owner_id = ?').bind(ownerId),
+		env.DB.prepare('delete from share_owners where id = ?').bind(ownerId),
+	]);
+	return { shares: results[3]?.meta.changes ?? 0, objects };
+}
+
 function snapshotKey(ownerId: string, shareId: string, version: number): string {
 	return `shares/${ownerId}/${shareId}/v${version}.json`;
 }

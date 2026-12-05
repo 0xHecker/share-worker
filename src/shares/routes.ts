@@ -10,6 +10,7 @@ import { SHARE_LIMITS, validateSnapshot } from '../snapshots/validate';
 import { trackShareView } from '../analytics/share-analytics';
 import {
 	createShare,
+	eraseOwner,
 	getLatestVersion,
 	getOwnedShare,
 	getPublicShare,
@@ -44,6 +45,11 @@ export async function routeShareRequest(request: Request, env: Env, ctx: Executi
 	if (url.pathname === '/v1/share-owners') {
 		requireMethod(request, 'POST');
 		return handleCreateOwner(request, env);
+	}
+
+	if (url.pathname === '/v1/share-owners/me') {
+		requireMethod(request, 'DELETE');
+		return handleEraseOwner(request, env);
 	}
 
 	if (url.pathname === '/v1/shares') {
@@ -92,6 +98,12 @@ async function handleCreateOwner(request: Request, env: Env): Promise<Response> 
 		tokenHint: owner.tokenHint,
 		createdAt: owner.createdAt,
 	});
+}
+
+async function handleEraseOwner(request: Request, env: Env): Promise<Response> {
+	const owner = await requireOwner(request, env);
+	const erased = await eraseOwner(env, owner.id);
+	return jsonResponse(env, { erased: true, ...erased }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 async function handleCreateShare(request: Request, env: Env): Promise<Response> {
@@ -317,7 +329,7 @@ async function handlePublicView(
 	if (options.exportJson) {
 		return jsonResponse(env, snapshot, {
 			headers: {
-				'Cache-Control': 'private, max-age=60',
+				'Cache-Control': 'no-store',
 				'Content-Disposition': `attachment; filename="${safeDownloadName(share.title)}.json"`,
 				ETag: `"${share.id}-${share.latestVersion}-${share.contentHash}"`,
 			},
@@ -341,7 +353,7 @@ async function handlePublicView(
 		},
 		{
 			headers: {
-				'Cache-Control': 'private, max-age=60',
+				'Cache-Control': 'no-store',
 				ETag: `"${share.id}-${share.latestVersion}-${share.contentHash}"`,
 			},
 		}
