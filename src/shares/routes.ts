@@ -21,6 +21,7 @@ import {
 	updateShareSnapshot,
 } from './repository';
 import { ownerShareSummary, publicBaseUrl, snapshotItemSummaries } from './serializers';
+import { assertPublisherCanShare, checkPublisherAccess, moderatePublicShare } from './moderation';
 
 const BODY_LIMIT_BYTES = 9_000_000;
 
@@ -36,7 +37,21 @@ type ShareWriteBody = {
 	snapshot?: unknown;
 	pin?: string;
 	expiresAt?: number | null;
+	publicId?: string;
+	publicSecret?: string;
 };
+
+/** An owner-made link: both parts or neither, each long enough to guess at no faster than ours. */
+function normalizeOwnerLink(publicId: unknown, publicSecret: unknown): { publicId: string; publicSecret: string } | undefined {
+	if (publicId === undefined && publicSecret === undefined) return undefined;
+	if (
+		typeof publicId !== 'string' || !/^pub_[A-Za-z0-9_-]{16,64}$/.test(publicId) ||
+		typeof publicSecret !== 'string' || !/^sec_[A-Za-z0-9_-]{32,128}$/.test(publicSecret)
+	) {
+		throw new HttpError(400, 'REQUEST_INVALID', 'publicId and publicSecret must be given together, in the right form.');
+	}
+	return { publicId, publicSecret };
+}
 
 export async function routeShareRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 	const url = new URL(request.url);
@@ -77,6 +92,12 @@ export async function routeShareRequest(request: Request, env: Env, ctx: Executi
 	}
 
 	const apiPublicMatch = /^\/v1\/public-shares\/([^/.]+)\.([^/.]+)$/.exec(url.pathname);
+	const publicAction = /^\/v1\/public-shares\/([^/.]+)\.([^/.]+)\/(report|block|unblock)$/.exec(url.pathname);
+	if (publicAction && request.method === 'POST') {
+		const [, publicId, secret, action] = publicAction;
+		const share = await authorizePublicShare(request, env, publicId, secret);
+		return moderatePublicShare(env, request, share, action);
+	}
 	const shortPublicMatch = /^\/s\/([^/.]+)\.([^/.]+)$/.exec(url.pathname);
 	const publicMatch = apiPublicMatch || shortPublicMatch;
 	if (publicMatch && request.method === 'GET') {
@@ -108,6 +129,7 @@ async function handleEraseOwner(request: Request, env: Env): Promise<Response> {
 
 async function handleCreateShare(request: Request, env: Env): Promise<Response> {
 	const owner = await requireOwner(request, env);
+	await assertPublisherCanShare(env, owner.id);
 	const body = await readObjectBody<ShareWriteBody>(request, BODY_LIMIT_BYTES);
 	const validated = validateSnapshot(body.snapshot);
 	const sourceKind = normalizeSourceKind(body.sourceKind) || validated.snapshot.source.kind;
@@ -116,8 +138,10 @@ async function handleCreateShare(request: Request, env: Env): Promise<Response> 
 	const description = normalizeDescription(body.description ?? validated.snapshot.description);
 	const pin = normalizePin(body.pin);
 	const expiresAt = normalizeExpiresAt(body.expiresAt);
+	const link = normalizeOwnerLink(body.publicId, body.publicSecret);
 
 	const created = await createShare(env, {
+		...(link ? { link } : {}),
 		ownerId: owner.id,
 		title,
 		description,
@@ -242,6 +266,7 @@ async function handleShareDetail(request: Request, env: Env, shareId: string): P
 
 async function handleUpdateShare(request: Request, env: Env, shareId: string): Promise<Response> {
 	const owner = await requireOwner(request, env);
+	await assertPublisherCanShare(env, owner.id);
 	const body = await readJsonBody<ShareWriteBody>(request, BODY_LIMIT_BYTES);
 	const validated = validateSnapshot(body.snapshot);
 	const version = await updateShareSnapshot(env, owner.id, shareId, validated);
@@ -289,14 +314,12 @@ async function handleSetPin(request: Request, env: Env, shareId: string): Promis
 	});
 }
 
-async function handlePublicView(
+async function authorizePublicShare(
 	request: Request,
 	env: Env,
-	ctx: ExecutionContext,
 	publicId: string,
-	publicSecret: string,
-	options: { exportJson?: boolean } = {}
-): Promise<Response> {
+	publicSecret: string
+) {
 	const share = await getPublicShare(env, publicId);
 	const secretHash = await sha256Hex(publicSecret);
 	if (!timingSafeEqual(share.publicSecretHash, secretHash)) {
@@ -324,6 +347,19 @@ async function handlePublicView(
 		}
 	}
 
+	return share;
+}
+
+async function handlePublicView(
+	request: Request,
+	env: Env,
+	ctx: ExecutionContext,
+	publicId: string,
+	publicSecret: string,
+	options: { exportJson?: boolean } = {}
+): Promise<Response> {
+	const share = await authorizePublicShare(request, env, publicId, publicSecret);
+	await checkPublisherAccess(env, request, share);
 	const version = await getLatestVersion(env, share.id, share.latestVersion);
 	const snapshot = await readSnapshot(env, version.snapshotR2Key);
 	if (options.exportJson) {

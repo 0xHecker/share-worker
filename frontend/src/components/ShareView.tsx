@@ -1,5 +1,5 @@
 import { Chrome, DownloadCloud, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { SearchQueryBar } from "#/components/Search/SearchQueryBar";
 import { Sidebar } from "#/components/Sidebar/Sidebar";
@@ -31,14 +31,53 @@ interface ShareViewProps {
 	title: string;
 	description?: string;
 	createdAt: number;
+	/** Ways into the app, shown in the header of saves shared from Vibesearch. */
+	actions?: ReactNode;
+	/** Shown under the saves, e.g. reporting. */
+	footer?: ReactNode;
+}
+
+/** Saves shared from the app come without folders; they show as one group. */
+const SAVES_GROUP = "__saves__";
+
+function asOneGroup(snapshot: ShareSnapshotV1): ShareSnapshotV1 {
+	if (snapshot.folders.length > 0) return snapshot;
+	const count = snapshot.items.length;
+	// A save may come without dates; the cards print them, so lend it the share's.
+	const dated = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : snapshot.createdAt);
+	return {
+		...snapshot,
+		folders: [
+			{
+				id: SAVES_GROUP,
+				name: count === 1 ? "1 save" : `${count} saves`,
+				spaceId: snapshot.spaces[0]?.id ?? SAVES_GROUP,
+				parentId: null,
+				type: "folder",
+				sortOrder: 0,
+			},
+		],
+		items: snapshot.items.map((item) => ({
+			...item,
+			folderId: SAVES_GROUP,
+			createdAt: dated(item.createdAt),
+			updatedAt: dated(item.updatedAt ?? item.createdAt),
+		})),
+	};
 }
 
 export const ShareView = ({
-	snapshot,
+	snapshot: shared,
 	title,
 	description,
 	createdAt,
+	actions,
+	footer,
 }: ShareViewProps) => {
+	// Saves shared from the app have no folders, no tab groups and no extension
+	// import: one group of saves, the sharer's name, and the way into the app.
+	const savesOnly = shared.folders.length === 0;
+	const snapshot = useMemo(() => asOneGroup(shared), [shared]);
 	const [analysis, setAnalysis] = useState<QueryAnalysis | null>(null);
 	const [searchResetKey, setSearchResetKey] = useState(0);
 	const [activeSpaceId, setActiveSpaceId] = useState(
@@ -135,18 +174,25 @@ export const ShareView = ({
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
 			if (event.source !== window) return;
-			const data = event.data as
-				| { source?: string; type?: string; ok?: boolean; error?: string }
-				| null;
+			const data = event.data as {
+				source?: string;
+				type?: string;
+				ok?: boolean;
+				error?: string;
+			} | null;
 			if (!data || data.source !== "vibesearch-extension") return;
 			if (data.type === "EXTENSION_PRESENT") {
 				setExtensionPresent(true);
 			} else if (data.type === "IMPORT_RESULT") {
 				setImporting(false);
 				if (data.ok) {
-					toast.success("Imported into Vibe Search — open the extension to find it.");
+					toast.success(
+						"Imported into Vibe Search — open the extension to find it.",
+					);
 				} else {
-					toast.error(data.error || "Import failed. Open the extension and try again.");
+					toast.error(
+						data.error || "Import failed. Open the extension and try again.",
+					);
 				}
 			}
 		};
@@ -162,7 +208,9 @@ export const ShareView = ({
 	const handleImportToExtension = useCallback(() => {
 		if (!extensionPresent) {
 			window.open(CHROME_WEBSTORE_URL, "_blank", "noopener,noreferrer");
-			toast.message("Install the Vibe Search extension, then click Import again.");
+			toast.message(
+				"Install the Vibe Search extension, then click Import again.",
+			);
 			return;
 		}
 		setImporting(true);
@@ -199,6 +247,7 @@ export const ShareView = ({
 
 			{/* Sidebar: static column on md+, slide-in drawer on mobile */}
 			<div
+				hidden={savesOnly}
 				className={cnSidebar(isSidebarOpen)}
 				aria-hidden={!isSidebarOpen ? undefined : undefined}
 			>
@@ -225,6 +274,7 @@ export const ShareView = ({
 						<button
 							type="button"
 							aria-label="Open menu"
+							hidden={savesOnly}
 							onClick={() => setIsSidebarOpen(true)}
 							className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-border-neutral-faded bg-background-neutral text-foreground-secondary shadow-sm md:hidden"
 						>
@@ -236,12 +286,19 @@ export const ShareView = ({
 						</button>
 						<div className="min-w-0 flex-1">
 							<p className="island-kicker mb-1.5 text-foreground-tertiary">
-								Vibe Search · Shared snapshot
+								{savesOnly
+									? snapshot.sharedBy
+										? `Shared by ${snapshot.sharedBy.name}`
+										: "Shared on Vibesearch"
+									: "Vibe Search · Shared snapshot"}
 							</p>
 							<h1 className="display-title text-2xl font-semibold text-foreground-neutral sm:text-3xl break-words">
 								{snapshot.title || title}
 							</h1>
 						</div>
+						{savesOnly ? (
+							actions
+						) : (
 						<div className="mt-0.5 flex shrink-0 items-center gap-2">
 							<Button
 								type="button"
@@ -274,6 +331,7 @@ export const ShareView = ({
 								</a>
 							)}
 						</div>
+						)}
 					</div>
 					{description && (
 						<p className="mt-2 max-w-2xl text-sm text-foreground-secondary">
@@ -281,7 +339,7 @@ export const ShareView = ({
 						</p>
 					)}
 					<p className="mt-2 text-xs text-foreground-tertiary">
-						{snapshot.sharedBy ? `Shared by ${snapshot.sharedBy.name} on ` : "Shared "}
+						{snapshot.sharedBy && !savesOnly ? `Shared by ${snapshot.sharedBy.name} on ` : "Shared "}
 						{new Intl.DateTimeFormat(undefined, {
 							dateStyle: "medium",
 						}).format(new Date(createdAt))}{" "}
@@ -304,9 +362,13 @@ export const ShareView = ({
 
 				<div className="mx-auto mt-4 mb-1 flex w-full max-w-5xl items-center justify-between gap-3 px-1 text-xs text-foreground-secondary">
 					<span className="truncate">
-						{matchedItemsCount === 0
-							? "No matching tabs"
-							: `${matchedItemsCount} tab${matchedItemsCount === 1 ? "" : "s"}`}
+						{savesOnly
+							? matchedItemsCount === 0
+								? "No matching saves"
+								: `${matchedItemsCount} save${matchedItemsCount === 1 ? "" : "s"}`
+							: matchedItemsCount === 0
+								? "No matching tabs"
+								: `${matchedItemsCount} tab${matchedItemsCount === 1 ? "" : "s"}`}
 						{selectedFolderId !== "all" && " · filtered to selected tab group"}
 						{hasActiveQuery && " · query active"}
 					</span>
@@ -350,6 +412,7 @@ export const ShareView = ({
 						tagsByItemId={itemTagChips}
 					/>
 				)}
+				{footer}
 			</main>
 
 			{snapshot.warnings && snapshot.warnings.length > 0 && (

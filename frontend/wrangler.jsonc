@@ -1,6 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "share",
+  "keep_vars": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  "account_id": "7d5878e57420fa1e06e0a61f4dd1e6dc",
+  "routes": [{ "pattern": "share.vibesearch.app", "custom_domain": true }],
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",

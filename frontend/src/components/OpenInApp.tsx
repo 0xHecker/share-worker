@@ -4,7 +4,8 @@ const ANDROID_PACKAGE = "app.vibesearch.mobile";
 const WEB_APP = "https://app.vibesearch.app";
 
 /**
- * Ways into Vibesearch from a shared link.
+ * Ways into Vibesearch from a shared link. `compact` sits in the page header,
+ * beside the title; the full row sits above a tab share.
  *
  * "Save to Vibesearch" opens the same link in the web app, where a signed-in
  * reader can save each save, or all of them, into their own library.
@@ -15,7 +16,7 @@ const WEB_APP = "https://app.vibesearch.app";
  * same link to the app there. Without the app, Chrome stays on this page (the
  * fallback URL is the page itself).
  */
-export function OpenInApp({ token }: { token: string }) {
+export function OpenInApp({ token, compact = false }: { token: string; compact?: boolean }) {
 	const [intent, setIntent] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -26,22 +27,30 @@ export function OpenInApp({ token }: { token: string }) {
 		);
 	}, [token]);
 
+	const quiet =
+		"inline-flex h-9 items-center rounded-full border border-border-neutral-faded bg-background-neutral px-4 text-sm font-medium no-underline text-foreground-neutral transition-colors hover:bg-background-page-secondary";
+	const strong =
+		"inline-flex h-9 items-center rounded-full bg-foreground-neutral px-4 text-sm font-medium no-underline text-background-page transition-opacity hover:opacity-90";
+	// With the app on an Android phone, opening it is the main way in; elsewhere, saving in the web app is.
+	const save = (
+		<a href={`${WEB_APP}/s/${token}`} className={intent ? quiet : strong}>
+			Save to my library
+		</a>
+	);
 	return (
-		<div className="mx-auto mt-4 flex w-full max-w-5xl flex-wrap justify-end gap-2 px-4">
-			<a
-				href={`${WEB_APP}/s/${token}`}
-				className="inline-block rounded-full border border-border-neutral-faded bg-background-neutral px-4 py-2 text-sm font-medium no-underline text-foreground-neutral"
-			>
-				Save to Vibesearch
-			</a>
+		<div
+			className={
+				compact
+					? "mt-0.5 flex shrink-0 flex-wrap items-center justify-end gap-2"
+					: "mx-auto mt-4 flex w-full max-w-5xl flex-wrap justify-end gap-2 px-4"
+			}
+		>
 			{intent ? (
-				<a
-					href={intent}
-					className="inline-block rounded-full border border-border-neutral-faded bg-background-neutral px-4 py-2 text-sm font-medium no-underline text-foreground-neutral"
-				>
+				<a href={intent} className={strong}>
 					Open in the app
 				</a>
 			) : null}
+			{save}
 		</div>
 	);
 }

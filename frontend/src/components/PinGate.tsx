@@ -10,13 +10,15 @@ type ActiveShare = Extract<PublicShareResponse, { status: "active" }>;
 interface PinGateProps {
 	publicId: string;
 	publicSecret: string;
-	onUnlocked: (payload: ActiveShare) => void;
+	onUnlocked: (payload: ActiveShare, pin: string) => void;
+	onBlocked?: (pin: string) => void;
 }
 
 export const PinGate = ({
 	publicId,
 	publicSecret,
 	onUnlocked,
+	onBlocked,
 }: PinGateProps) => {
 	const [pin, setPin] = useState("");
 	const [reveal, setReveal] = useState(false);
@@ -37,7 +39,11 @@ export const PinGate = ({
 				data: { publicId, publicSecret, pin: value },
 			})) as PublicShareResponse;
 			if (result.status === "active") {
-				onUnlocked(result);
+				onUnlocked(result, value);
+				return;
+			}
+			if (result.status === "blocked" && onBlocked) {
+				onBlocked(value);
 				return;
 			}
 			if (result.status === "pin_invalid" || result.status === "pin_required") {

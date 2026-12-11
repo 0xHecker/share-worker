@@ -21,6 +21,12 @@ export type CreateShareInput = {
 	publicBaseUrl: string;
 	pin?: string | null;
 	expiresAt?: number | null;
+	/**
+	 * The link's id and secret, when the owner makes them itself (Vibesearch
+	 * derives the secret from its own key, so every device of an account can
+	 * show the link again). Only the secret's hash is stored either way.
+	 */
+	link?: { publicId: string; publicSecret: string };
 };
 
 export type ShareWithVersion = {
@@ -32,8 +38,8 @@ export async function createShare(env: Env, input: CreateShareInput) {
 	const db = getDb(env);
 	const now = Date.now();
 	const shareId = `shr_${crypto.randomUUID()}`;
-	const publicId = randomToken('pub', 12);
-	const publicSecret = randomToken('sec', 24);
+	const publicId = input.link?.publicId ?? randomToken('pub', 12);
+	const publicSecret = input.link?.publicSecret ?? randomToken('sec', 24);
 	const publicSecretHash = await sha256Hex(publicSecret);
 	let pinHash: string | null = null;
 	let pinSalt: string | null = null;

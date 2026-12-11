@@ -27,7 +27,7 @@ TanStack Start + TanStack Router + TanStack Query + Tailwind v4 + shadcn (new-yo
   - `ItemMediaPreview.tsx`, `MediaCarousel.tsx`, `MediaLightboxModal.tsx`, `WebsitePreview.tsx` — media rendering. OPFS media is unsupported (snapshot guarantees only `s3`/`hotlink`); `MediaLightboxModal` is built on the project's `Dialog`, not the extension's `MorphingDialog`.
 - `src/components/ui/*` — shadcn primitives ported from the Vibe Search extension, themed to match. Re-exported here as `#/components/ui/*`.
 - `src/lib/share/types.ts` — `ShareSnapshotV1`, `SharedItem`, `SharedFolder`, `SharedSpace`, `SharedTag`, `SharedMedia`, `PublicShareResponse`.
-- `src/lib/share/share-api.ts` — `getPublicShare` TanStack Start server fn. Hits `${SHARE_API_BASE}/v1/public-shares/{publicId}.{publicSecret}` (defaults to `https://share-worker.watermelons.workers.dev`). Override base with `SHARE_API_BASE` server env or `VITE_SHARE_API_BASE` build var.
+- `src/lib/share/share-api.ts` — `getPublicShare` TanStack Start server fn. Hits `${SHARE_API_BASE}/v1/public-shares/{publicId}.{publicSecret}` (defaults to `https://share-worker.shanmukh6789op.workers.dev`). Override base with `SHARE_API_BASE` server env or `VITE_SHARE_API_BASE` build var.
 - `src/lib/share/media-embed.ts`, `src/lib/share/ocr-text.ts` — vendored helpers from the extension (YouTube embed via metadata-worker, OCR text concatenation).
 
 ## Theme

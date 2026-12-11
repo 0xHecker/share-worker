@@ -1,6 +1,7 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import worker from '../src/index';
+import worker, { ShareModerationAdmin } from '../src/index';
+import moderationSql from '../migrations/0005_share_moderation.sql?raw';
 import { isOwnerIdFormat, OWNER_ID_MIN_POSSIBILITIES, OWNER_ID_POSSIBILITIES } from '../src/auth/owner-ids';
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
@@ -23,6 +24,7 @@ beforeAll(async () => {
 	for (const statement of TEST_SCHEMA) {
 		await testEnv.DB.exec(statement);
 	}
+	await testEnv.DB.batch(moderationSql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => testEnv.DB.prepare(statement)));
 });
 
 function ownerToken(suffix: string) {
@@ -100,6 +102,45 @@ async function createShare(token: string, snapshot = sampleSnapshot()) {
 }
 
 describe('share worker', () => {
+	it('records a guest report once, blocks the same publisher across shares, and enforces takedowns on exports', async () => {
+		const owner = await createOwner();
+		const first = await createShare(owner.token);
+		const second = await createShare(owner.token);
+		const firstPath = new URL(String(first.body.publicUrl)).pathname;
+		const secondPath = new URL(String(second.body.publicUrl)).pathname;
+		const apiPath = firstPath.replace('/s/', '/v1/public-shares/');
+		const viewer = { 'x-vs-share-viewer': crypto.randomUUID(), 'content-type': 'application/json' };
+		const report = { method: 'POST', headers: viewer, body: JSON.stringify({ target: 'content', reason: 'harassment', version: 1 }) };
+		expect((await jsonFetch(`${apiPath}wrong/report`, report)).status).toBe(404);
+		expect((await jsonFetch(`${apiPath}/report`, report)).status).toBe(200);
+		expect((await jsonFetch(`${apiPath}/report`, report)).status).toBe(200);
+		const recorded = await testEnv.DB.prepare('SELECT version, reason FROM share_reports WHERE share_id = ?').bind(first.body.shareId).all();
+		expect(recorded.results).toEqual([{ version: 1, reason: 'harassment' }]);
+		expect((await jsonFetch(`${apiPath}/block`, { method: 'POST', headers: viewer })).status).toBe(200);
+		expect((await jsonFetch(firstPath, { headers: viewer })).status).toBe(403);
+		expect((await jsonFetch(secondPath, { headers: viewer })).status).toBe(403);
+		expect((await jsonFetch(`${apiPath}/export.json`, { headers: viewer })).status).toBe(403);
+		expect((await jsonFetch(secondPath)).status).toBe(200);
+		expect((await jsonFetch(`${apiPath}/unblock`, { method: 'POST', headers: viewer })).status).toBe(200);
+		expect((await jsonFetch(secondPath, { headers: viewer })).status).toBe(200);
+		expect((await jsonFetch('/reports')).status).toBe(404);
+		const admin = new ShareModerationAdmin(createExecutionContext(), testEnv);
+		const queue = await admin.fetch(new Request('https://moderation.test/reports'));
+		const { reports } = await queue.json<{ reports: { id: string }[] }>();
+		expect(reports).toHaveLength(1);
+		const detail = await admin.fetch(new Request(`https://moderation.test/reports/${reports[0]?.id}`));
+		expect(await detail.json()).toMatchObject({ snapshot: { items: [{ title: 'Cat video' }] } });
+		const resolved = await admin.fetch(new Request(`https://moderation.test/reports/${reports[0]?.id}`, {
+			method: 'POST', body: JSON.stringify({ action: 'suspend', moderator: 'test-admin' }),
+		}));
+		expect(resolved.status).toBe(200);
+		expect((await jsonFetch(firstPath)).status).toBe(410);
+		expect((await jsonFetch(`${apiPath}/export.json`)).status).toBe(410);
+		expect((await createShare(owner.token)).response.status).toBe(403);
+		expect((await jsonFetch('/v1/share-owners/me', { method: 'DELETE', headers: { authorization: `Bearer ${owner.token}` } })).status).toBe(200);
+		expect((await testEnv.DB.prepare('SELECT id FROM share_reports WHERE share_id = ?').bind(first.body.shareId).all()).results).toEqual([]);
+	});
+
 	it('creates an owner token record and creates a public share', async () => {
 		const owner = await createOwner();
 		expect(owner.response.status).toBe(200);

@@ -3,7 +3,7 @@ import { HttpError, isHttpError } from './errors';
 export function corsHeaders(env: Env): HeadersInit {
 	return {
 		'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
-		'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-VS-Share-Viewer, X-Share-Pin',
 		'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
 	};
 }
@@ -30,7 +30,7 @@ export function errorResponse(env: Env, error: unknown): Response {
 				message: error.message,
 				...(error.detail === undefined ? {} : { detail: error.detail }),
 			},
-			{ status: error.status }
+			{ status: error.status, headers: { 'Cache-Control': 'no-store' } }
 		);
 	}
 	const message = error instanceof Error ? error.message : String(error);

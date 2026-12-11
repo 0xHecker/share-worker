@@ -1,6 +1,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "share-worker",
+  "keep_vars": true,
+  "account_id": "7d5878e57420fa1e06e0a61f4dd1e6dc",
 	"main": "src/index.ts",
 	"compatibility_date": "2025-08-10",
 	"compatibility_flags": ["nodejs_compat"],
@@ -11,7 +13,7 @@
 		{
 			"binding": "DB",
 			"database_name": "vibesearch-shares",
-			"database_id": "1dc66d9b-afe1-41de-b23d-bd8652ffa480",
+			"database_id": "715a6efa-14bb-48d7-b410-3718263b75b9",
 			"migrations_dir": "migrations"
 		}
 	],
@@ -23,6 +25,6 @@
 		}
 	],
 	"vars": {
-		"PUBLIC_SHARE_BASE_URL": "https://share.watermelons.workers.dev"
+		"PUBLIC_SHARE_BASE_URL": "https://share.shanmukh6789op.workers.dev"
 	}
 }

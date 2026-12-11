@@ -1,5 +1,4 @@
-const METADATA_WORKER_BASE_URL =
-	"https://metadata-worker.watermelons.workers.dev";
+const METADATA_WORKER_BASE_URL = "https://meta.vibesearch.app";
 const YOUTUBE_VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{6,20}$/;
 
 export const getYouTubeVideoIdFromUrl = (value: string): string | null => {

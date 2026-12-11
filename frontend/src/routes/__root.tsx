@@ -28,8 +28,18 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 		],
 		links: [
 			{ rel: "stylesheet", href: appCss },
-			{ rel: "icon", href: "/favicon_squared-32.png", sizes: "32x32", type: "image/png" },
-			{ rel: "icon", href: "/favicon_squared-128.png", sizes: "128x128", type: "image/png" },
+			{
+				rel: "icon",
+				href: "/favicon_squared-32.png",
+				sizes: "32x32",
+				type: "image/png",
+			},
+			{
+				rel: "icon",
+				href: "/favicon_squared-128.png",
+				sizes: "128x128",
+				type: "image/png",
+			},
 			{ rel: "apple-touch-icon", href: "/favicon_squared-128.png" },
 		],
 	}),

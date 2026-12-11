@@ -3,6 +3,7 @@ import { useState } from "react";
 import { OpenInApp } from "#/components/OpenInApp";
 import { PinGate } from "#/components/PinGate";
 import { ShareView } from "#/components/ShareView";
+import { ShareModeration } from "#/components/ShareModeration";
 import { getPublicShare } from "#/lib/share/share-api";
 import type { PublicShareResponse } from "#/lib/share/types";
 
@@ -23,30 +24,56 @@ function parseToken(
 	return { publicId, publicSecret };
 }
 
-export const Route = createFileRoute("/s/$token")({
-	head: () => ({
+/** The first picture among the saves, for the link preview in chat apps. */
+function coverOf(share: ActiveShare): string | undefined {
+	for (const item of share.snapshot.items) {
+		const picture =
+			item.displayImageUrl ||
+			item.media?.find((media) => media.thumbnailUrl)?.thumbnailUrl ||
+			item.media?.find((media) => media.type === "image")?.s3Url;
+		if (picture && /^https:\/\//.test(picture)) return picture;
+	}
+	return undefined;
+}
+
+/**
+ * What a chat app shows before the link is opened: what is in it and who
+ * shared it. Saves from the app get their own words; tab shares keep theirs.
+ */
+function headFor(payload: PublicShareResponse | undefined) {
+	if (!payload || payload.status !== "active") {
+		return {
+			meta: [
+				{ title: "Shared link · Vibesearch" },
+				{ name: "description", content: "A read-only page of saves shared from Vibesearch." },
+			],
+		};
+	}
+	const savesOnly = payload.snapshot.folders.length === 0;
+	const count = payload.snapshot.items.length;
+	const sharer = payload.snapshot.sharedBy?.name;
+	const what = savesOnly ? `${count} ${count === 1 ? "save" : "saves"}` : `${count} ${count === 1 ? "tab" : "tabs"}`;
+	const title = payload.share.title || payload.snapshot.title || "Shared link";
+	const description = sharer ? `${sharer} shared ${what} with you on Vibesearch.` : `${what[0]!.toUpperCase()}${what.slice(1)} shared on Vibesearch.`;
+	const cover = coverOf(payload);
+	return {
 		meta: [
-			{ title: "Vibe Search · Shared tabs" },
-			{
-				name: "description",
-				content: "A read-only snapshot of shared Vibe Search tabs.",
-			},
+			{ title: `${title} · Vibesearch` },
+			{ name: "description", content: description },
+			{ property: "og:type", content: "website" },
+			{ property: "og:site_name", content: "Vibesearch" },
+			{ property: "og:title", content: title },
+			{ property: "og:description", content: description },
+			...(cover ? [{ property: "og:image", content: cover }] : []),
+			{ name: "twitter:card", content: cover ? "summary_large_image" : "summary" },
+			{ name: "twitter:title", content: title },
+			{ name: "twitter:description", content: description },
 		],
-	}),
-	params: {
-		parse: (raw) => {
-			const token = raw.token as string;
-			const parsed = parseToken(token);
-			if (!parsed) {
-				throw new Error("Invalid share link format.");
-			}
-			return {
-				...raw,
-				publicId: parsed.publicId,
-				publicSecret: parsed.publicSecret,
-			};
-		},
-	},
+	};
+}
+
+export const Route = createFileRoute("/s/$token")({
+	head: ({ loaderData }) => headFor(loaderData as PublicShareResponse | undefined),
 	loader: async ({ params }) => {
 		const parsed = parseToken(params.token);
 		if (!parsed) {
@@ -67,21 +94,46 @@ export const Route = createFileRoute("/s/$token")({
 
 function PublicShareRoute() {
 	const payload = Route.useLoaderData();
-	const params = Route.useParams();
+	const { token } = Route.useParams();
+	return <PublicShareContent key={token} token={token} payload={payload} />;
+}
+
+function PublicShareContent({ token, payload }: { token: string; payload: PublicShareResponse | undefined }) {
 	const [unlocked, setUnlocked] = useState<ActiveShare | null>(null);
+	const [pin, setPin] = useState<string>();
+	const [blocked, setBlocked] = useState(payload?.status === "blocked");
+
+	if (blocked) {
+		return (
+			<main className="page-wrap px-4 pt-16">
+				<h1 className="display-title text-3xl font-semibold">You blocked this person</h1>
+				<p className="mt-3 text-foreground-secondary">Links they share don't open in this browser.</p>
+				<ShareModeration token={token} pin={pin} blocked onBlockChange={() => window.location.reload()} />
+			</main>
+		);
+	}
 
 	const active: ActiveShare | null =
 		unlocked ?? (payload && payload.status === "active" ? payload : null);
 
 	if (active) {
+		const moderation = <ShareModeration token={token} pin={pin} version={active.share.version} onBlockChange={setBlocked} />;
+		const savesOnly = active.snapshot.folders.length === 0;
 		return (
 			<>
-				<OpenInApp token={params.token} />
+				{savesOnly ? null : (
+					<>
+						<OpenInApp token={token} />
+						{moderation}
+					</>
+				)}
 				<ShareView
 					snapshot={active.snapshot}
 					title={active.share.title}
 					description={active.share.description}
 					createdAt={active.share.createdAt}
+					actions={savesOnly ? <OpenInApp token={token} compact /> : undefined}
+					footer={savesOnly ? moderation : undefined}
 				/>
 			</>
 		);
@@ -100,13 +152,20 @@ function PublicShareRoute() {
 	}
 
 	if (payload.status === "pin_required" || payload.status === "pin_invalid") {
-		const parsed = parseToken(params.token);
+		const parsed = parseToken(token);
 		if (!parsed) return <NotFoundShare message="Invalid share link." />;
 		return (
 			<PinGate
 				publicId={parsed.publicId}
 				publicSecret={parsed.publicSecret}
-				onUnlocked={setUnlocked}
+				onUnlocked={(share, enteredPin) => {
+					setUnlocked(share);
+					setPin(enteredPin);
+				}}
+				onBlocked={(enteredPin) => {
+					setPin(enteredPin);
+					setBlocked(true);
+				}}
 			/>
 		);
 	}
@@ -120,7 +179,7 @@ function AboutLink() {
 			href="https://vibesearch.app"
 			className="mt-6 inline-block rounded-full border border-border-neutral-faded bg-background-neutral px-4 py-2 text-sm no-underline text-foreground-neutral"
 		>
-			About Vibe Search
+			About Vibesearch
 		</a>
 	);
 }
@@ -129,15 +188,15 @@ function RevokedShare({ expired = false }: { expired?: boolean }) {
 	return (
 		<main className="page-wrap px-4 pb-12 pt-20 text-center">
 			<p className="island-kicker mb-2 text-foreground-tertiary">
-				Vibe Search · Share
+				Vibesearch · Shared link
 			</p>
 			<h1 className="display-title text-3xl font-semibold text-foreground-neutral">
-				{expired ? "This link has expired" : "This link has been revoked"}
+				{expired ? "This link has stopped working" : "This link was turned off"}
 			</h1>
 			<p className="mx-auto mt-3 max-w-xl text-sm text-foreground-secondary">
 				{expired
-					? "The owner set this link to stop working after a time. Ask them for a new one."
-					: "The owner removed this share, so it no longer serves the snapshot."}
+					? "The person who shared it set it to work for a limited time. Ask them for a new link."
+					: "The person who shared it turned it off. Ask them for a new link."}
 			</p>
 			<AboutLink />
 		</main>
@@ -148,31 +207,32 @@ function NotFoundShare({ message }: { message: string }) {
 	return (
 		<main className="page-wrap px-4 pb-12 pt-20 text-center">
 			<p className="island-kicker mb-2 text-foreground-tertiary">
-				Vibe Search · Share
+				Vibesearch · Shared link
 			</p>
 			<h1 className="display-title text-3xl font-semibold text-foreground-neutral">
-				Share not found
+				This link doesn't work
 			</h1>
 			<p className="mx-auto mt-3 max-w-xl text-sm text-foreground-secondary">
-				{message ||
-					"We couldn't resolve that share link. Check the URL or try a fresh one."}
+				{message && !/share|resolve|format/i.test(message)
+					? message
+					: "Check that you have the whole link. If you do, ask the person who shared it for a new one."}
 			</p>
 			<AboutLink />
 		</main>
 	);
 }
 
-function ShareErrorBoundary({ error }: { error: Error }) {
+function ShareErrorBoundary(_props: { error: Error }) {
 	return (
 		<main className="page-wrap px-4 pb-12 pt-20 text-center">
 			<p className="island-kicker mb-2 text-foreground-tertiary">
-				Vibe Search · Share
+				Vibesearch · Shared link
 			</p>
 			<h1 className="display-title text-3xl font-semibold text-foreground-neutral">
-				Couldn&apos;t load this share
+				Couldn&apos;t open this link
 			</h1>
 			<p className="mx-auto mt-3 max-w-xl text-sm text-foreground-secondary">
-				{error?.message || "Unexpected error loading the share."}
+				Something went wrong on our side. Reload the page to try again.
 			</p>
 		</main>
 	);

@@ -136,6 +136,7 @@ export type PublicShareResponse =
 			error: string;
 	  }
 	| { status: "pin_required" }
-	| { status: "pin_invalid"; error: string };
+	| { status: "pin_invalid"; error: string }
+	| { status: "blocked" };
 
 export type PublicExportResponse = ShareSnapshotV1;
