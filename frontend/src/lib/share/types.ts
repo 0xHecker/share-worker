@@ -109,6 +109,8 @@ export type ShareSnapshotV1 = {
 	tags: SharedTag[];
 	itemTags: SharedItemTag[];
 	warnings: ShareSnapshotWarning[];
+	/** Who made the link, when their Vibesearch account has a display name. */
+	sharedBy?: { name: string };
 };
 
 export type PublicShareResponse =

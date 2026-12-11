@@ -281,11 +281,13 @@ export const ShareView = ({
 						</p>
 					)}
 					<p className="mt-2 text-xs text-foreground-tertiary">
-						Shared{" "}
+						{snapshot.sharedBy ? `Shared by ${snapshot.sharedBy.name} on ` : "Shared "}
 						{new Intl.DateTimeFormat(undefined, {
 							dateStyle: "medium",
 						}).format(new Date(createdAt))}{" "}
-						· {snapshotItemCount} tabs · {snapshotFolderCount} tab groups
+						{snapshot.source?.kind === "items"
+							? `· ${snapshotItemCount} ${snapshotItemCount === 1 ? "save" : "saves"}`
+							: `· ${snapshotItemCount} tabs · ${snapshotFolderCount} tab groups`}
 					</p>
 				</header>
 
