@@ -111,7 +111,44 @@ export type ShareSnapshotV1 = {
 	warnings: ShareSnapshotWarning[];
 	/** Who made the link, when their Vibesearch account has a display name. */
 	sharedBy?: { name: string };
+	/** A collection, places or a recipe; the saves stay underneath. */
+	presentation?: SharedPresentation;
 };
+
+/** One place in a shared place link. */
+export type SharedSpot = {
+	name: string;
+	category?: string;
+	address?: string;
+	rating?: number;
+	reviewCount?: number;
+	price?: string;
+	photoUrl?: string;
+	mapsUrl: string;
+	directionsUrl: string;
+	recommends: string[];
+	quote?: string;
+	saveIds: string[];
+};
+
+export type SharedRecipe = {
+	name: string;
+	imageUrl?: string;
+	totalMinutes?: number;
+	servings?: number;
+	yield?: string;
+	ingredients: string[];
+	steps: { text: string; section?: string }[];
+	tips: string[];
+	saveId: string;
+};
+
+/** What a link from the app is, when it is more than saves: a collection, places or a recipe. */
+export type SharedPresentation =
+	| { kind: "collection"; name: string; note?: string }
+	| { kind: "places"; name: string; within?: string; spots: SharedSpot[] }
+	| { kind: "recipe"; recipe: SharedRecipe };
+
 
 export type PublicShareResponse =
 	| {

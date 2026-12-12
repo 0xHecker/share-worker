@@ -35,6 +35,8 @@ interface TabGroupProps {
 	spaces: SpaceMarker[];
 	viewMode: "list" | "grid";
 	tagsByItemId: Map<string, ItemTagChip[]>;
+	/** No header: no collapse, no tab count, no open-all (saves shared from the app). */
+	plain?: boolean;
 }
 
 const TabGroupContent = ({
@@ -43,6 +45,7 @@ const TabGroupContent = ({
 	spaces,
 	viewMode,
 	tagsByItemId,
+	plain = false,
 }: TabGroupProps) => {
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const [isContentRendered, setIsContentRendered] = useState(!isCollapsed);
@@ -126,6 +129,7 @@ const TabGroupContent = ({
 			)}
 		>
 			<div
+				hidden={plain}
 				className={cn(
 					"flex flex-row items-center px-3 py-2 sm:px-4 transition-colors duration-300 border border-transparent rounded-semi",
 					isCollapsed
@@ -297,10 +301,11 @@ const TabGroupContent = ({
 							) : (
 								<Masonry
 									items={items}
+									// One column on a phone: two cards side by side there break titles mid-word.
 									config={{
-										columns: [2, 3, 4],
-										gap: [16, 16, 16],
-										media: [640, 768, 1024],
+										columns: [1, 2, 3, 4],
+										gap: [16, 16, 16, 16],
+										media: [520, 768, 1024, 1280],
 									}}
 									render={(item) => (
 										<GridItem
@@ -309,6 +314,7 @@ const TabGroupContent = ({
 											spaces={spaces}
 											tags={tagsByItemId.get(item.id) ?? EMPTY_TAGS}
 											onCopy={handleItemCopy}
+											saved={plain}
 										/>
 									)}
 								/>
@@ -322,7 +328,7 @@ const TabGroupContent = ({
 };
 
 export const TabGroup = memo(
-	({ folder, items, spaces, viewMode, tagsByItemId }: TabGroupProps) => {
+	({ folder, items, spaces, viewMode, tagsByItemId, plain }: TabGroupProps) => {
 		return (
 			<TabGroupContent
 				folder={folder}
@@ -330,6 +336,7 @@ export const TabGroup = memo(
 				spaces={spaces}
 				viewMode={viewMode}
 				tagsByItemId={tagsByItemId}
+				plain={plain}
 			/>
 		);
 	},

@@ -1,5 +1,7 @@
 import type {
 	SharedItem,
+	SharedRecipe,
+	SharedSpot,
 	ShareSnapshotV1,
 	ShareSource,
 } from "#/lib/share/types";
@@ -321,4 +323,124 @@ export const buildPreviewSnapshot = (bigCount = 1200): ShareSnapshotV1 => {
 		],
 		warnings: [],
 	};
+};
+
+/* ── Links shared from the app: a place, a city, a recipe, a collection ──── */
+
+const appSave = (id: string, title: string, url: string, source: SharedItem["source"], image?: string, text = ""): SharedItem => ({
+	id,
+	title,
+	textContent: text,
+	url,
+	source,
+	folderId: "",
+	spaceId: "",
+	...(image ? { displayImageUrl: image } : {}),
+	createdAt: BASE - 86_400_000,
+	updatedAt: BASE - 86_400_000,
+});
+
+const photo = (id: string) => `https://images.unsplash.com/${id}?w=900&q=70&auto=format&fit=crop`;
+
+const appSaves = [
+	appSave("s_reel", "The filter coffee everyone in Bengaluru talks about", "https://www.instagram.com/reel/abc", "instagram", photo("photo-1495474472287-4d71bcdd2085"), "Go early, order the filter coffee and the ghee roast dosa. Standing room only."),
+	appSave("s_thread", "48 hours in Bengaluru: where I ate", "https://www.reddit.com/r/bangalore/comments/xyz", "reddit", undefined, "Breakfast at a darshini, lunch at a military hotel, a microbrewery at night."),
+	appSave("s_blog", "Bengaluru's old-school bakeries, ranked", "https://example.com/bakeries", "article", photo("photo-1509440159596-0249088772ff")),
+	appSave("s_video", "Mushroom Pepper Fry", "https://www.youtube.com/shorts/abc", "youtube", photo("photo-1585937421612-70a008356fbe"), "A quick South Indian pepper fry for two to three."),
+];
+
+const spot = (name: string, extra: Partial<SharedSpot>): SharedSpot => ({
+	name,
+	mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
+	directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(name)}`,
+	recommends: [],
+	saveIds: ["s_reel"],
+	...extra,
+});
+
+const SPOTS: SharedSpot[] = [
+	spot("Brahmin's Coffee Bar", {
+		category: "Breakfast restaurant",
+		address: "Ranga Rao Rd, Shankarapura, Basavanagudi, Bengaluru, Karnataka 560004",
+		rating: 4.6,
+		reviewCount: 21_480,
+		price: "₹1–200",
+		photoUrl: photo("photo-1495474472287-4d71bcdd2085"),
+		recommends: ["Filter coffee", "Idli vada", "Khara bath"],
+		quote: "Go early, order the filter coffee and the ghee roast dosa. Standing room only.",
+		saveIds: ["s_reel", "s_thread"],
+	}),
+	spot("Military Hotel near the market with an unusually long name for a card", {
+		category: "Restaurant",
+		address: "Old Madras Rd, Bengaluru",
+		rating: 4.2,
+		reviewCount: 3_210,
+		recommends: ["Mutton biryani", "Chops"],
+		saveIds: ["s_thread"],
+	}),
+	spot("Iyengar Bakery", {
+		category: "Bakery",
+		photoUrl: photo("photo-1509440159596-0249088772ff"),
+		recommends: ["Dil pasand", "Honey cake", "Congress bun", "Benne biscuit", "Rusk", "Puffs", "Coconut bun", "Khara bun"],
+		saveIds: ["s_blog"],
+	}),
+	spot("Cubbon Park", { category: "Park", rating: 4.5, reviewCount: 98_000, saveIds: ["s_thread"] }),
+];
+
+const RECIPE: SharedRecipe = {
+	name: "Mushroom Pepper Fry",
+	imageUrl: photo("photo-1585937421612-70a008356fbe"),
+	totalMinutes: 35,
+	servings: 3,
+	ingredients: [
+		"400 g button mushrooms, quartered",
+		"2 tbsp coconut oil",
+		"1 large onion, thinly sliced",
+		"1 tbsp ginger-garlic paste",
+		"1 sprig curry leaves",
+		"1½ tsp freshly crushed black pepper",
+		"1 tsp soy sauce",
+		"1 tbsp butter (optional)",
+		"Salt to taste",
+	],
+	steps: [
+		{ text: "Heat the oil until it shimmers. Add the mushrooms in one layer and leave them alone for 3 minutes, so they brown without letting out water.", section: "Brown the mushrooms" },
+		{ text: "Stir, cook 2 more minutes, then move them to a plate.", section: "Brown the mushrooms" },
+		{ text: "In the same pan, fry the onion and curry leaves until the onion is soft and golden.", section: "Make the masala" },
+		{ text: "Add the ginger-garlic paste and cook until it smells sweet, about 1 minute.", section: "Make the masala" },
+		{ text: "Return the mushrooms, add the soy sauce and pepper, and toss over high heat for 2 minutes. Finish with butter and salt." },
+	],
+	tips: ["Crush the pepper just before you cook: it is the whole point of the dish.", "Don't salt the mushrooms until the end, or they go soggy."],
+	saveId: "s_video",
+};
+
+/** `?kind=place | places | recipe | collection` on /preview. */
+export const buildAppPreviewSnapshot = (kind: string): ShareSnapshotV1 | undefined => {
+	const base = {
+		schemaVersion: 1 as const,
+		createdAt: BASE,
+		spaces: [],
+		folders: [],
+		tags: [],
+		itemTags: [],
+		warnings: [],
+		sharedBy: { name: "Sai" },
+	};
+	if (kind === "place") {
+		return { ...base, title: SPOTS[0]!.name, source: { kind: "items", ids: ["s_reel", "s_thread"] }, items: appSaves.slice(0, 2),
+			presentation: { kind: "places", name: SPOTS[0]!.name, within: "Bengaluru", spots: [SPOTS[0]!] } };
+	}
+	if (kind === "places") {
+		return { ...base, title: "Places in Bengaluru", source: { kind: "items", ids: ["s_reel", "s_thread", "s_blog"] }, items: appSaves.slice(0, 3),
+			presentation: { kind: "places", name: "Bengaluru", within: "Karnataka, India", spots: SPOTS } };
+	}
+	if (kind === "recipe") {
+		return { ...base, title: RECIPE.name, source: { kind: "items", ids: ["s_video"] }, items: [appSaves[3]!],
+			presentation: { kind: "recipe", recipe: RECIPE } };
+	}
+	if (kind === "collection") {
+		return { ...base, title: "Weekend in Bengaluru", source: { kind: "items", ids: appSaves.map((save) => save.id) }, items: appSaves,
+			presentation: { kind: "collection", name: "Weekend in Bengaluru", note: "Breakfast spots, bakeries and one recipe to make at home after." } };
+	}
+	return undefined;
 };

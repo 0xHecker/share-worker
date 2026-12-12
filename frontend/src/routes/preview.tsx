@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { ShareView } from "#/components/ShareView";
-import { buildPreviewSnapshot } from "#/lib/share/fixture";
+import { buildAppPreviewSnapshot, buildPreviewSnapshot } from "#/lib/share/fixture";
 
 /**
  * Dev-only fixture route used by the screenshot harness to render the public
@@ -14,11 +14,15 @@ export const Route = createFileRoute("/preview")({
 			{ name: "robots", content: "noindex, nofollow" },
 		],
 	}),
+	validateSearch: (search: Record<string, unknown>): { kind?: string } =>
+		typeof search.kind === "string" ? { kind: search.kind } : {},
 	component: PreviewRoute,
 });
 
 function PreviewRoute() {
-	const snapshot = useMemo(() => buildPreviewSnapshot(), []);
+	// `?kind=place | places | recipe | collection` shows a link shared from the app.
+	const { kind = "" } = Route.useSearch();
+	const snapshot = useMemo(() => buildAppPreviewSnapshot(kind) ?? buildPreviewSnapshot(), [kind]);
 
 	if (!import.meta.env.DEV) {
 		return (

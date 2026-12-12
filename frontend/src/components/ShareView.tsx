@@ -2,6 +2,7 @@ import { Chrome, DownloadCloud, Loader2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { SearchQueryBar } from "#/components/Search/SearchQueryBar";
+import { presentationMeta, SharedSubject } from "#/components/SharedSubject";
 import { Sidebar } from "#/components/Sidebar/Sidebar";
 import { TabGroups } from "#/components/TabGroups/TabGroups";
 import { Button } from "#/components/ui/button";
@@ -78,6 +79,8 @@ export const ShareView = ({
 	// import: one group of saves, the sharer's name, and the way into the app.
 	const savesOnly = shared.folders.length === 0;
 	const snapshot = useMemo(() => asOneGroup(shared), [shared]);
+	// A place, a recipe or a collection from the app: shown first, its saves underneath.
+	const presentation = savesOnly ? shared.presentation : undefined;
 	const [analysis, setAnalysis] = useState<QueryAnalysis | null>(null);
 	const [searchResetKey, setSearchResetKey] = useState(0);
 	const [activeSpaceId, setActiveSpaceId] = useState(
@@ -285,7 +288,7 @@ export const ShareView = ({
 							</span>
 						</button>
 						<div className="min-w-0 flex-1">
-							<p className="island-kicker mb-1.5 text-foreground-tertiary">
+							<p className="island-kicker mb-1.5 text-foreground-secondary">
 								{savesOnly
 									? snapshot.sharedBy
 										? `Shared by ${snapshot.sharedBy.name}`
@@ -333,23 +336,41 @@ export const ShareView = ({
 						</div>
 						)}
 					</div>
-					{description && (
-						<p className="mt-2 max-w-2xl text-sm text-foreground-secondary">
-							{description}
+					{(description || (presentation?.kind === "collection" && presentation.note)) && (
+						<p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-secondary">
+							{description || (presentation?.kind === "collection" ? presentation.note : "")}
 						</p>
 					)}
-					<p className="mt-2 text-xs text-foreground-tertiary">
+					<p className="mt-2 text-xs text-foreground-secondary">
 						{snapshot.sharedBy && !savesOnly ? `Shared by ${snapshot.sharedBy.name} on ` : "Shared "}
 						{new Intl.DateTimeFormat(undefined, {
 							dateStyle: "medium",
 						}).format(new Date(createdAt))}{" "}
-						{snapshot.source?.kind === "items"
-							? `· ${snapshotItemCount} ${snapshotItemCount === 1 ? "save" : "saves"}`
-							: `· ${snapshotItemCount} tabs · ${snapshotFolderCount} tab groups`}
+						{presentation
+							? `· ${presentationMeta(presentation, snapshotItemCount)}`
+							: snapshot.source?.kind === "items"
+								? `· ${snapshotItemCount} ${snapshotItemCount === 1 ? "save" : "saves"}`
+								: `· ${snapshotItemCount} tabs · ${snapshotFolderCount} tab groups`}
 					</p>
 				</header>
 
-				<div className="mx-auto mt-1 w-full max-w-5xl">
+				{presentation && presentation.kind !== "collection" ? (
+					<>
+						<div className="mt-3">
+							<SharedSubject presentation={presentation} />
+						</div>
+						<h2 className="mx-auto mt-8 w-full max-w-5xl px-1 text-[0.69rem] font-bold uppercase tracking-[0.16em] text-foreground-secondary">
+							{presentation.kind === "recipe"
+								? "Where it's from"
+								: snapshotItemCount === 1
+									? "The save behind it"
+									: `The ${snapshotItemCount} saves behind ${presentation.spots.length === 1 ? "it" : "them"}`}
+						</h2>
+					</>
+				) : null}
+
+				{/* A few saves need no search. */}
+				<div className="mx-auto mt-1 w-full max-w-5xl" hidden={savesOnly && snapshotItemCount < 4}>
 					<SearchQueryBar
 						key={searchResetKey}
 						catalogs={catalogs}
@@ -360,7 +381,10 @@ export const ShareView = ({
 					/>
 				</div>
 
-				<div className="mx-auto mt-4 mb-1 flex w-full max-w-5xl items-center justify-between gap-3 px-1 text-xs text-foreground-secondary">
+				<div
+					hidden={savesOnly && snapshotItemCount < 4}
+					className="mx-auto mt-4 mb-1 flex w-full max-w-5xl items-center justify-between gap-3 px-1 text-xs text-foreground-secondary"
+				>
 					<span className="truncate">
 						{savesOnly
 							? matchedItemsCount === 0
@@ -410,6 +434,7 @@ export const ShareView = ({
 						items={filteredItems}
 						spaces={snapshot.spaces}
 						tagsByItemId={itemTagChips}
+						plain={savesOnly}
 					/>
 				)}
 				{footer}

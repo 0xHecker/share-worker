@@ -388,15 +388,18 @@ body,
   min-height: 100%;
 }
 
-a {
-  color: var(--color-accent);
-  text-decoration-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
+/* In the base layer, so a link's own colour classes win over the default. */
+@layer base {
+  a {
+    color: var(--color-accent);
+    text-decoration-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
 
-a:hover {
-  color: var(--color-accent-secondary);
+  a:hover {
+    color: var(--color-accent-secondary);
+  }
 }
 
 

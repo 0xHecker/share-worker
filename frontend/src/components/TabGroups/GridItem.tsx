@@ -39,11 +39,14 @@ export const GridItem = memo(
 		spaces,
 		tags = [],
 		onCopy,
+		saved = false,
 	}: {
 		item: SharedItem;
 		spaces: SpaceMarker[];
 		tags?: ItemTagChip[];
 		onCopy: (item: SharedItem) => void;
+		/** A save shared from the app: no "imported" badge, the day it was saved. */
+		saved?: boolean;
 	}) => {
 		const textRef = useRef<HTMLParagraphElement>(null);
 		const [isExpanded, setIsExpanded] = useState(false);
@@ -262,7 +265,11 @@ export const GridItem = memo(
 							<div className="flex flex-col gap-1">
 								<h3
 									title={item.title}
-									className="text-foreground-neutral text-2xl leading-7 font-medium font-serif italic break-all line-clamp-2"
+									className={cn(
+										"text-foreground-neutral text-2xl leading-7 font-medium font-serif italic break-words line-clamp-2",
+										// With no picture above it, the title sits under the card's hover actions.
+										!((item.media?.length || 0) > 0 || item.displayImageUrl) && "pr-20",
+									)}
 								>
 									{item.title}
 								</h3>
@@ -325,28 +332,36 @@ export const GridItem = memo(
 							</div>
 
 							<div className="flex flex-row items-center justify-between gap-2">
-								<div className="flex flex-row items-center gap-2">
-									<div className="flex shrink-0 flex-row gap-1 w-fit px-2 py-0.5 rounded-md font-sans text-xs items-center bg-tea-green whitespace-nowrap">
-										<div>
-											<ImportIcon size={16} />
+								<div className="flex min-w-0 flex-row items-center gap-2">
+									{saved ? null : (
+										<div className="flex shrink-0 flex-row gap-1 w-fit px-2 py-0.5 rounded-md font-sans text-xs items-center bg-tea-green whitespace-nowrap">
+											<div>
+												<ImportIcon size={16} />
+											</div>
+											<span className="text-foreground-secondary">imported</span>
 										</div>
-										<span className="text-foreground-secondary">imported</span>
-									</div>
+									)}
 
-									<span className="text-foreground-secondary font-sans font-medium text-xs whitespace-nowrap">
+									<span className="truncate text-foreground-secondary font-sans font-medium text-xs">
+										{saved ? "Saved " : ""}
 										{new Intl.DateTimeFormat(undefined, {
 											day: "numeric",
 											month: "short",
+											...(new Date(item.createdAt).getFullYear() !== new Date().getFullYear() ? { year: "numeric" as const } : {}),
 										}).format(new Date(item.createdAt))}
-										{", "}
-										{new Intl.DateTimeFormat(undefined, {
-											hour: "numeric",
-											minute: "numeric",
-										}).format(new Date(item.createdAt))}
+										{saved ? null : (
+											<>
+												{", "}
+												{new Intl.DateTimeFormat(undefined, {
+													hour: "numeric",
+													minute: "numeric",
+												}).format(new Date(item.createdAt))}
+											</>
+										)}
 									</span>
 								</div>
 
-								<div className="absolute right-3 top-3 z-20 flex flex-row gap-0.5 rounded-full border border-border-neutral-faded/60 bg-background-neutral/85 p-0.5 text-foreground-tertiary opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover/card:opacity-100">
+								<div className="absolute right-3 top-3 z-20 flex flex-row gap-0.5 rounded-full border border-border-neutral-faded/60 bg-background-neutral/85 p-0.5 text-foreground-tertiary opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover/card:opacity-100 group-focus-within/card:opacity-100">
 									<Button
 										variant="ghost"
 										className="size-5 p-1"

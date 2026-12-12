@@ -26,6 +26,14 @@ function parseToken(
 
 /** The first picture among the saves, for the link preview in chat apps. */
 function coverOf(share: ActiveShare): string | undefined {
+	const presentation = share.snapshot.presentation;
+	const subjectCover =
+		presentation?.kind === "recipe"
+			? presentation.recipe.imageUrl
+			: presentation?.kind === "places"
+				? presentation.spots.find((spot) => spot.photoUrl)?.photoUrl
+				: undefined;
+	if (subjectCover && /^https:\/\//.test(subjectCover)) return subjectCover;
 	for (const item of share.snapshot.items) {
 		const picture =
 			item.displayImageUrl ||
@@ -52,7 +60,19 @@ function headFor(payload: PublicShareResponse | undefined) {
 	const savesOnly = payload.snapshot.folders.length === 0;
 	const count = payload.snapshot.items.length;
 	const sharer = payload.snapshot.sharedBy?.name;
-	const what = savesOnly ? `${count} ${count === 1 ? "save" : "saves"}` : `${count} ${count === 1 ? "tab" : "tabs"}`;
+	const presentation = savesOnly ? payload.snapshot.presentation : undefined;
+	const what =
+		presentation?.kind === "recipe"
+			? "a recipe"
+			: presentation?.kind === "places"
+				? presentation.spots.length === 1
+					? "a place"
+					: `${presentation.spots.length} places in ${presentation.name}`
+				: presentation?.kind === "collection"
+					? `a collection of ${count} ${count === 1 ? "save" : "saves"}`
+					: savesOnly
+						? `${count} ${count === 1 ? "save" : "saves"}`
+						: `${count} ${count === 1 ? "tab" : "tabs"}`;
 	const title = payload.share.title || payload.snapshot.title || "Shared link";
 	const description = sharer ? `${sharer} shared ${what} with you on Vibesearch.` : `${what[0]!.toUpperCase()}${what.slice(1)} shared on Vibesearch.`;
 	const cover = coverOf(payload);

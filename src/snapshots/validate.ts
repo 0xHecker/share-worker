@@ -1,5 +1,5 @@
 import { HttpError } from '../http/errors';
-import type { ShareSnapshotV1, ValidatedSnapshot } from './types';
+import type { SharedPresentation, ShareSnapshotV1, ValidatedSnapshot } from './types';
 
 const FORBIDDEN_KEYS = new Set([
 	'userId',
@@ -75,6 +75,7 @@ export function validateSnapshot(value: unknown): ValidatedSnapshot {
 	}
 
 	for (const item of snapshot.items) validateItem(item);
+	if (snapshot.presentation !== undefined) validatePresentation(snapshot.presentation, new Set(snapshot.items.map((item) => item.id)));
 
 	const snapshotJson = JSON.stringify(snapshot);
 	if (new TextEncoder().encode(snapshotJson).byteLength > SHARE_LIMITS.maxSnapshotBytes) {
@@ -106,6 +107,46 @@ function validateItem(item: ShareSnapshotV1['items'][number]): void {
 			throw new HttpError(422, 'SNAPSHOT_HAS_LOCAL_MEDIA', 'OPFS media must be promoted before sharing.');
 		}
 	}
+}
+
+const MAX_SPOTS = 60;
+
+/** A place, recipe or collection header: known kinds only, sane sizes, https links, and saves that are in the link. */
+function validatePresentation(value: unknown, itemIds: Set<string>): void {
+	const invalid = (detail: string) => new HttpError(422, 'SNAPSHOT_INVALID', `Presentation ${detail}.`);
+	const presentation = value as SharedPresentation;
+	const text = (entry: unknown, max: number) => typeof entry === 'string' && entry.trim().length > 0 && entry.length <= max;
+	const link = (entry: unknown) => entry === undefined || (typeof entry === 'string' && entry.length <= 2_000 && /^https:\/\//.test(entry));
+	const list = (entry: unknown, max: number, each: number) =>
+		Array.isArray(entry) && entry.length <= max && entry.every((line) => text(line, each));
+	if (!presentation || typeof presentation !== 'object') throw invalid('invalid');
+	if (presentation.kind === 'collection') {
+		if (!text(presentation.name, SHARE_LIMITS.maxTitleChars)) throw invalid('name invalid');
+		if (presentation.note !== undefined && !text(presentation.note, SHARE_LIMITS.maxDescriptionChars)) throw invalid('note invalid');
+		return;
+	}
+	if (presentation.kind === 'recipe') {
+		const recipe = presentation.recipe;
+		if (!recipe || !text(recipe.name, 200) || !itemIds.has(recipe.saveId)) throw invalid('recipe invalid');
+		if (!link(recipe.imageUrl)) throw invalid('recipe image invalid');
+		if (!list(recipe.ingredients, 80, 300) || !list(recipe.tips, 20, 400)) throw invalid('recipe lists invalid');
+		if (!Array.isArray(recipe.steps) || recipe.steps.length > 60 || !recipe.steps.every((step) => step && text(step.text, 1_200))) {
+			throw invalid('recipe steps invalid');
+		}
+		return;
+	}
+	if (presentation.kind === 'places') {
+		if (!text(presentation.name, 200) || !Array.isArray(presentation.spots) || !presentation.spots.length || presentation.spots.length > MAX_SPOTS) {
+			throw invalid('places invalid');
+		}
+		for (const spot of presentation.spots) {
+			if (!spot || !text(spot.name, 200) || typeof spot.mapsUrl !== 'string' || !link(spot.mapsUrl) || typeof spot.directionsUrl !== 'string' || !link(spot.directionsUrl) || !link(spot.photoUrl)) throw invalid('spot invalid');
+			if (!list(spot.recommends, 8, 120)) throw invalid('spot recommendations invalid');
+			if (!Array.isArray(spot.saveIds) || !spot.saveIds.every((id) => itemIds.has(id))) throw invalid('spot saves invalid');
+		}
+		return;
+	}
+	throw invalid('kind unknown');
 }
 
 function assertNoForbiddenKeys(value: unknown, path = 'snapshot'): void {
