@@ -67,6 +67,16 @@ function asOneGroup(snapshot: ShareSnapshotV1): ShareSnapshotV1 {
 	};
 }
 
+/** The title over the saves: what they are to the thing above them. */
+function savesHeading(presentation: ShareSnapshotV1["presentation"], count: number): string {
+	if (presentation?.kind === "recipe") return count === 1 ? "Where it's from" : "Where it's from · " + count + " saves";
+	if (presentation?.kind === "places") {
+		const them = presentation.spots.length === 1 ? "it" : "them";
+		return count === 1 ? "The save behind " + them : `The ${count} saves behind ${them}`;
+	}
+	return count === 1 ? "1 save" : `${count} saves`;
+}
+
 export const ShareView = ({
 	snapshot: shared,
 	title,
@@ -235,6 +245,8 @@ export const ShareView = ({
 
 	const showEmptyState =
 		matchedItemsCount === 0 && (hasActiveQuery || selectedFolderId !== "all");
+	// A handful of saves reads at a glance; search starts to help past that.
+	const searchable = !savesOnly || snapshotItemCount >= 8;
 
 	return (
 		<div className="flex min-h-screen w-full bg-background-page">
@@ -300,7 +312,8 @@ export const ShareView = ({
 							</h1>
 						</div>
 						{savesOnly ? (
-							actions
+							// Beside the title from a tablet up; under the date on a phone.
+							<div className="hidden shrink-0 sm:block">{actions}</div>
 						) : (
 						<div className="mt-0.5 flex shrink-0 items-center gap-2">
 							<Button
@@ -348,96 +361,134 @@ export const ShareView = ({
 						}).format(new Date(createdAt))}{" "}
 						{presentation
 							? `· ${presentationMeta(presentation, snapshotItemCount)}`
-							: snapshot.source?.kind === "items"
-								? `· ${snapshotItemCount} ${snapshotItemCount === 1 ? "save" : "saves"}`
+							: savesOnly
+								? null
 								: `· ${snapshotItemCount} tabs · ${snapshotFolderCount} tab groups`}
 					</p>
+					{savesOnly && actions ? <div className="mt-4 sm:hidden">{actions}</div> : null}
 				</header>
 
 				{presentation && presentation.kind !== "collection" ? (
-					<>
-						<div className="mt-3">
-							<SharedSubject presentation={presentation} />
-						</div>
-						<h2 className="mx-auto mt-8 w-full max-w-5xl px-1 text-[0.69rem] font-bold uppercase tracking-[0.16em] text-foreground-secondary">
-							{presentation.kind === "recipe"
-								? "Where it's from"
-								: snapshotItemCount === 1
-									? "The save behind it"
-									: `The ${snapshotItemCount} saves behind ${presentation.spots.length === 1 ? "it" : "them"}`}
-						</h2>
-					</>
+					<div className="mt-3">
+						<SharedSubject presentation={presentation} />
+					</div>
 				) : null}
 
-				{/* A few saves need no search. */}
-				<div className="mx-auto mt-1 w-full max-w-5xl" hidden={savesOnly && snapshotItemCount < 4}>
-					<SearchQueryBar
-						key={searchResetKey}
-						catalogs={catalogs}
-						availableFilters={availableFilterTokens}
-						placeholder="Search this share…"
-						onAnalysisChange={setAnalysis}
-						onSubmit={(_value, nextAnalysis) => setAnalysis(nextAnalysis)}
-					/>
-				</div>
-
-				<div
-					hidden={savesOnly && snapshotItemCount < 4}
-					className="mx-auto mt-4 mb-1 flex w-full max-w-5xl items-center justify-between gap-3 px-1 text-xs text-foreground-secondary"
-				>
-					<span className="truncate">
-						{savesOnly
-							? matchedItemsCount === 0
-								? "No matching saves"
-								: `${matchedItemsCount} save${matchedItemsCount === 1 ? "" : "s"}`
-							: matchedItemsCount === 0
-								? "No matching tabs"
-								: `${matchedItemsCount} tab${matchedItemsCount === 1 ? "" : "s"}`}
-						{selectedFolderId !== "all" && " · filtered to selected tab group"}
-						{hasActiveQuery && " · query active"}
-					</span>
-					{(hasActiveQuery || selectedFolderId !== "all") && (
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							className="h-7 shrink-0 px-2 text-xs"
-							onClick={clearAll}
-						>
-							Clear
-						</Button>
-					)}
-				</div>
-
-				{showEmptyState ? (
-					<div className="mx-auto mt-6 w-full max-w-5xl rounded-xl border border-border-neutral-faded bg-background-page-secondary/80 px-6 py-8 text-center">
-						<p className="text-base font-semibold text-foreground-neutral">
-							No matching results
-						</p>
-						<p className="mt-1 text-sm text-foreground-secondary">
-							Try a broader query, switch scope, or remove a few filters.
-						</p>
-						<div className="mt-4 flex justify-center">
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={clearAll}
-							>
-								Clear query
-							</Button>
-						</div>
-					</div>
+				{savesOnly ? (
+					<>
+						<TabGroups
+							folders={visibleFolders}
+							items={filteredItems}
+							spaces={snapshot.spaces}
+							tagsByItemId={itemTagChips}
+							plain
+							arrangeable={snapshotItemCount > 1}
+							heading={savesHeading(presentation, snapshotItemCount)}
+							toolbar={
+								searchable ? (
+									<div className="mb-4 flex flex-col gap-2">
+										<SearchQueryBar
+											key={searchResetKey}
+											catalogs={catalogs}
+											availableFilters={availableFilterTokens}
+											placeholder="Search these saves"
+											compact
+											onAnalysisChange={setAnalysis}
+											onSubmit={(_value, nextAnalysis) => setAnalysis(nextAnalysis)}
+										/>
+										{hasActiveQuery && matchedItemsCount > 0 ? (
+											<p className="text-xs text-foreground-secondary" aria-live="polite">
+												{matchedItemsCount} of {snapshotItemCount} saves
+											</p>
+										) : null}
+									</div>
+								) : null
+							}
+						/>
+						{showEmptyState ? (
+							<div className="mx-auto w-full max-w-5xl rounded-semi border border-dashed border-border-neutral-faded px-6 py-10 text-center">
+								<p className="text-sm font-semibold text-foreground-neutral">No saves match</p>
+								<p className="mt-1 text-sm text-foreground-secondary">Try other words.</p>
+								<Button type="button" variant="outline" size="sm" className="mt-4" onClick={clearAll}>
+									Clear search
+								</Button>
+							</div>
+						) : null}
+					</>
 				) : (
-					<TabGroups
-						folders={visibleFolders}
-						items={filteredItems}
-						spaces={snapshot.spaces}
-						tagsByItemId={itemTagChips}
-						plain={savesOnly}
-					/>
+					<>
+						<div className="mx-auto mt-1 w-full max-w-5xl">
+							<SearchQueryBar
+								key={searchResetKey}
+								catalogs={catalogs}
+								availableFilters={availableFilterTokens}
+								placeholder="Search this share…"
+								onAnalysisChange={setAnalysis}
+								onSubmit={(_value, nextAnalysis) => setAnalysis(nextAnalysis)}
+							/>
+						</div>
+
+						<div className="mx-auto mt-4 mb-1 flex w-full max-w-5xl items-center justify-between gap-3 px-1 text-xs text-foreground-secondary">
+							<span className="truncate">
+								{matchedItemsCount === 0
+									? "No matching tabs"
+									: `${matchedItemsCount} tab${matchedItemsCount === 1 ? "" : "s"}`}
+								{selectedFolderId !== "all" && " · filtered to selected tab group"}
+							</span>
+							{(hasActiveQuery || selectedFolderId !== "all") && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-7 shrink-0 px-2 text-xs"
+									onClick={clearAll}
+								>
+									Clear
+								</Button>
+							)}
+						</div>
+
+						{showEmptyState ? (
+							<div className="mx-auto mt-6 w-full max-w-5xl rounded-xl border border-border-neutral-faded bg-background-page-secondary/80 px-6 py-8 text-center">
+								<p className="text-base font-semibold text-foreground-neutral">
+									No matching results
+								</p>
+								<p className="mt-1 text-sm text-foreground-secondary">
+									Try a broader query, switch scope, or remove a few filters.
+								</p>
+								<div className="mt-4 flex justify-center">
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={clearAll}
+									>
+										Clear query
+									</Button>
+								</div>
+							</div>
+						) : (
+							<TabGroups
+								folders={visibleFolders}
+								items={filteredItems}
+								spaces={snapshot.spaces}
+								tagsByItemId={itemTagChips}
+							/>
+						)}
+					</>
 				)}
 				{footer}
+				{savesOnly ? (
+					<footer className="mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-foreground-secondary">
+						<span>Shared with Vibesearch. Save anything and find it again by what you remember.</span>
+						<a
+							href="https://vibesearch.app"
+							className="font-medium text-foreground-neutral underline decoration-border-neutral underline-offset-4 hover:decoration-foreground-neutral"
+						>
+							Get Vibesearch
+						</a>
+					</footer>
+				) : null}
 			</main>
 
 			{snapshot.warnings && snapshot.warnings.length > 0 && (

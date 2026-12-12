@@ -48,6 +48,9 @@ const TabGroupContent = ({
 	plain = false,
 }: TabGroupProps) => {
 	const [isCollapsed, setIsCollapsed] = useState(false);
+	// The masonry grid measures the window, so it draws nothing before the page runs its scripts.
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
 	const [isContentRendered, setIsContentRendered] = useState(!isCollapsed);
 	const [copiedFolder, setCopiedFolder] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -242,7 +245,7 @@ const TabGroupContent = ({
 			>
 				<div className="overflow-hidden min-h-0">
 					{isContentRendered && (
-						<div className="flex flex-col gap-2 bg-background-page-secondary w-full mx-auto rounded-semi shadow-sm shadow-foreground-muted/60 pt-2 px-4 pb-4">
+						<div className={plain ? "flex w-full flex-col gap-2" : "flex flex-col gap-2 bg-background-page-secondary w-full mx-auto rounded-semi shadow-sm shadow-foreground-muted/60 pt-2 px-4 pb-4"}>
 							{items.length === 0 ? (
 								<div className="mt-2 rounded-lg border border-dashed border-border-neutral/70 bg-background-neutral p-4 text-center text-sm text-foreground-secondary">
 									No tabs saved in this group.
@@ -279,6 +282,7 @@ const TabGroupContent = ({
 															spaces={spaces}
 															tags={tagsByItemId.get(item.id) ?? EMPTY_TAGS}
 															onCopy={handleItemCopy}
+															saved={plain}
 														/>
 													</div>
 												);
@@ -294,10 +298,25 @@ const TabGroupContent = ({
 												spaces={spaces}
 												tags={tagsByItemId.get(item.id) ?? EMPTY_TAGS}
 												onCopy={handleItemCopy}
+												saved={plain}
 											/>
 										))}
 									</div>
 								)
+							) : !mounted ? (
+								// Same columns and order as the masonry grid below, so nothing moves sideways when it takes over.
+								<div className="grid grid-cols-1 items-start gap-4 min-[520px]:grid-cols-2 min-[768px]:grid-cols-3 min-[1024px]:grid-cols-4">
+									{items.map((item) => (
+										<GridItem
+											key={item.id}
+											item={item}
+											spaces={spaces}
+											tags={tagsByItemId.get(item.id) ?? EMPTY_TAGS}
+											onCopy={handleItemCopy}
+											saved={plain}
+										/>
+									))}
+								</div>
 							) : (
 								<Masonry
 									items={items}

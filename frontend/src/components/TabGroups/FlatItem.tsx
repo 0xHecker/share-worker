@@ -19,11 +19,14 @@ export const FlatItem = memo(
 		spaces,
 		tags = [],
 		onCopy,
+		saved = false,
 	}: {
 		item: SharedItem;
 		spaces: SpaceMarker[];
 		tags?: ItemTagChip[];
 		onCopy: (item: SharedItem) => void;
+		/** A save shared from the app, not a browser tab. */
+		saved?: boolean;
 	}) => {
 		const [isCopied, setIsCopied] = useState(false);
 		const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -40,10 +43,10 @@ export const FlatItem = memo(
 				setIsCopied(true);
 				onCopy(item);
 				window.setTimeout(() => setIsCopied(false), 5000);
-				toast.success("URL copied.", { duration: 1800 });
+				toast.success("Link copied.", { duration: 1800 });
 			} catch (err) {
 				console.error("Failed to copy URL:", err);
-				toast.error("Failed to copy URL.");
+				toast.error("Couldn't copy the link.");
 			}
 		};
 
@@ -164,7 +167,7 @@ export const FlatItem = memo(
 							type="button"
 							onClick={handleCopy}
 							className="cursor-pointer hover:text-foreground-secondary"
-							aria-label="Copy tab URL"
+							aria-label={saved ? "Copy link" : "Copy tab URL"}
 						>
 							{isCopied ? (
 								<Checkmark
@@ -186,7 +189,7 @@ export const FlatItem = memo(
 						<button
 							type="button"
 							className="cursor-pointer hover:text-foreground-secondary transition-colors duration-300"
-							aria-label="Open tab"
+							aria-label={saved ? "Open" : "Open tab"}
 							onClick={handleOpen}
 						>
 							<OpenArrowIcon size={20} />

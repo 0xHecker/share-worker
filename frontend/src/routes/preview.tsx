@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
+import { OpenInApp } from "#/components/OpenInApp";
+import { ShareModeration } from "#/components/ShareModeration";
 import { ShareView } from "#/components/ShareView";
 import { buildAppPreviewSnapshot, buildPreviewSnapshot } from "#/lib/share/fixture";
 
@@ -43,6 +45,8 @@ function PreviewRoute() {
 			title={snapshot.title}
 			description={snapshot.description}
 			createdAt={snapshot.createdAt}
+			actions={kind ? <OpenInApp token="pub_preview.sec_preview" compact /> : undefined}
+			footer={kind ? <ShareModeration token="pub_preview.sec_preview" version={1} onBlockChange={() => undefined} /> : undefined}
 		/>
 	);
 }

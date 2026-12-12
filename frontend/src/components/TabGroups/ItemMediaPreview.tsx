@@ -147,16 +147,24 @@ export const ItemMediaPreview = ({
 	if (!hasMedia) return null;
 	const extraCount = Math.max(0, (media?.totalCount ?? 1) - 1);
 
-	const fallback = (
-		<div className="rounded-sm-semi border border-border-neutral-faded bg-background-page-secondary px-2 py-1 text-[11px] uppercase tracking-[0.08em] text-foreground-tertiary">
-			{media?.type ?? "media"}
-		</div>
+	// A picture that can't load is left out: a label saying "image" only looks broken.
+	if (isErrored) return null;
+	const shape = media ?? resolveMedia(item);
+	if (!shape) return null;
+
+	// Until the picture is near the screen, hold its place so the card doesn't grow when it arrives.
+	const placeholder = (
+		<div
+			aria-hidden
+			className="w-full rounded-sm-semi bg-background-page-secondary"
+			style={{ aspectRatio: shape.width && shape.height ? `${shape.width} / ${shape.height}` : "16 / 10" }}
+		/>
 	);
 
 	return (
 		<div ref={hostRef} className={cn("w-full", className)}>
-			{!media || !isVisible || isErrored ? (
-				fallback
+			{!isVisible || !media ? (
+				placeholder
 			) : media.type === "image" ? (
 				<div className="relative">
 					<img

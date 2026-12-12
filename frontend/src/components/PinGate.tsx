@@ -49,12 +49,12 @@ export const PinGate = ({
 			if (result.status === "pin_invalid" || result.status === "pin_required") {
 				setError("That PIN didn't match. Try again.");
 			} else if (result.status === "revoked") {
-				setError("This share has been revoked by its owner.");
+				setError("The person who shared it turned this link off.");
 			} else {
-				setError("We couldn't open this share. Check the link and try again.");
+				setError("This link doesn't work. Check that you have the whole link.");
 			}
 		} catch {
-			setError("Something went wrong. Please try again.");
+			setError("Couldn't check the PIN. Try again.");
 		} finally {
 			setStatus("idle");
 			setShakeKey((k) => k + 1);
@@ -73,17 +73,16 @@ export const PinGate = ({
 						<LockKeyhole size={26} strokeWidth={2} aria-hidden="true" />
 					</span>
 					<p className="island-kicker mt-5 text-foreground-tertiary">
-						Vibe Search · Protected share
+						Locked link
 					</p>
 					<h1
 						id="pin-gate-title"
 						className="display-title mt-1.5 text-pretty text-2xl font-semibold text-foreground-neutral"
 					>
-						This share is locked
+						Enter the PIN to open this link
 					</h1>
 					<p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
-						The owner protected this snapshot with a PIN. Enter it below to view
-						the shared tabs.
+						The person who shared it set a PIN.
 					</p>
 				</div>
 
@@ -154,14 +153,14 @@ export const PinGate = ({
 						) : (
 							<>
 								<KeyRound size={18} />
-								Unlock share
+								Open
 							</>
 						)}
 					</Button>
 				</form>
 
 				<p className="mt-5 text-center text-xs text-foreground-tertiary">
-					Don&apos;t have the PIN? Ask whoever shared this link with you.
+					Don&apos;t have the PIN? Ask the person who shared the link.
 				</p>
 			</section>
 		</main>

@@ -41,7 +41,7 @@ export function OpenInApp({ token, compact = false }: { token: string; compact?:
 		<div
 			className={
 				compact
-					? "mt-0.5 flex shrink-0 flex-wrap items-center justify-end gap-2"
+					? "flex flex-wrap items-center gap-2 *:flex-1 *:justify-center sm:mt-0.5 sm:justify-end sm:*:flex-none"
 					: "mx-auto mt-4 flex w-full max-w-5xl flex-wrap justify-end gap-2 px-4"
 			}
 		>

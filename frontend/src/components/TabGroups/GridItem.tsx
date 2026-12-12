@@ -194,10 +194,10 @@ export const GridItem = memo(
 				setIsCopied(true);
 				onCopy(item);
 				window.setTimeout(() => setIsCopied(false), 5000);
-				toast.success("URL copied.", { duration: 1800 });
+				toast.success("Link copied.", { duration: 1800 });
 			} catch (err) {
 				console.error("Failed to copy URL:", err);
-				toast.error("Failed to copy URL.");
+				toast.error("Couldn't copy the link.");
 			}
 		};
 
@@ -207,7 +207,7 @@ export const GridItem = memo(
 			<>
 				<div
 					className={cn(
-						"group/card max-w-[350px] rounded-semi shadow-card relative transition-all duration-200 bg-platinum",
+						"group/card w-full rounded-semi shadow-card relative transition-all duration-200 bg-platinum",
 					)}
 				>
 					<div className="flex flex-col gap-1 p-3 rounded-semi overflow-hidden bg-background-neutral">
@@ -266,9 +266,8 @@ export const GridItem = memo(
 								<h3
 									title={item.title}
 									className={cn(
+										// The hover actions float over the title's end on their own backing, so the title keeps its full width.
 										"text-foreground-neutral text-2xl leading-7 font-medium font-serif italic break-words line-clamp-2",
-										// With no picture above it, the title sits under the card's hover actions.
-										!((item.media?.length || 0) > 0 || item.displayImageUrl) && "pr-20",
 									)}
 								>
 									{item.title}
@@ -321,7 +320,7 @@ export const GridItem = memo(
 										<div>
 											{(() => {
 												try {
-													return new URL(item.url).hostname;
+													return new URL(item.url).hostname.replace(/^www\./, "");
 												} catch {
 													return item.url;
 												}
@@ -365,7 +364,7 @@ export const GridItem = memo(
 									<Button
 										variant="ghost"
 										className="size-5 p-1"
-										aria-label="Copy URL"
+										aria-label={saved ? "Copy link" : "Copy URL"}
 										onClick={handleCopy}
 									>
 										{isCopied ? (
@@ -377,7 +376,7 @@ export const GridItem = memo(
 									<Button
 										variant="ghost"
 										className="size-5 p-1"
-										aria-label="Preview tab"
+										aria-label={saved ? "Preview" : "Preview tab"}
 										onClick={() => setIsPreviewOpen(true)}
 									>
 										<EyeOpen size={18} />
@@ -385,7 +384,7 @@ export const GridItem = memo(
 									<Button
 										variant="ghost"
 										className="size-5 p-1"
-										aria-label="Open tab"
+										aria-label={saved ? "Open" : "Open tab"}
 										onClick={handleOpen}
 									>
 										<OpenArrowIcon size={18} />

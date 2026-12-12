@@ -54,6 +54,8 @@ type SearchQueryBarProps = {
 	) => void;
 	catalogs: QueryAssistCatalogs;
 	placeholder?: string;
+	/** A smaller field in the page's own font, for a short list of saves. */
+	compact?: boolean;
 	availableFilters?: string[];
 	onAnalysisChange?: (analysis: QueryAnalysis) => void;
 };
@@ -266,6 +268,7 @@ export const SearchQueryBar = ({
 	onSubmit,
 	catalogs,
 	placeholder = "Search anything\u2026",
+	compact = false,
 	availableFilters = [],
 	onAnalysisChange,
 }: SearchQueryBarProps) => {
@@ -626,15 +629,16 @@ export const SearchQueryBar = ({
 						<div
 							onClick={() => inputRef.current?.focus()}
 							className={cn(
-								"group/field flex items-center gap-3 rounded-3xl bg-background-neutral py-2.5 pl-5 pr-2.5",
+								"group/field flex items-center bg-background-neutral",
+								compact ? "min-h-11 gap-2.5 rounded-full py-1 pl-4 pr-1.5" : "gap-3 rounded-3xl py-2.5 pl-5 pr-2.5",
 								"shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_4px_-1px_rgba(0,0,0,0.06),0_12px_28px_-12px_rgba(0,0,0,0.12)]",
 								"transition-[box-shadow] duration-200 ease-out",
 								"focus-within:shadow-[0_0_0_1.5px_var(--color-accent),0_2px_4px_-1px_rgba(255,77,77,0.10),0_14px_32px_-12px_rgba(255,77,77,0.22)]",
 							)}
 						>
 							<Search
-								size={22}
-								strokeWidth={2.25}
+								size={compact ? 17 : 22}
+								strokeWidth={compact ? 2 : 2.25}
 								aria-hidden="true"
 								className="shrink-0 text-foreground-icon transition-colors duration-200 group-focus-within/field:text-accent"
 							/>
@@ -742,7 +746,12 @@ export const SearchQueryBar = ({
 									onKeyDown={handleKeyDown}
 									onFocus={() => setFocused(true)}
 									onBlur={() => setFocused(false)}
-									className="h-12 min-w-[140px] flex-1 border-0 bg-transparent px-0 font-serif text-[2rem] italic shadow-none caret-accent selection:bg-accent/15 placeholder:text-foreground-secondary/90 focus-visible:ring-0 focus-visible:ring-offset-0"
+									className={cn(
+										"min-w-[140px] flex-1 border-0 bg-transparent px-0 shadow-none caret-accent selection:bg-accent/15 focus-visible:ring-0 focus-visible:ring-offset-0",
+										compact
+											? "h-9 text-base placeholder:text-foreground-secondary sm:text-sm"
+											: "h-12 font-serif text-[2rem] italic placeholder:text-foreground-secondary/90",
+									)}
 								/>
 							</div>
 
@@ -757,7 +766,8 @@ export const SearchQueryBar = ({
 											clearQuery();
 										}}
 										className={cn(
-											"grid size-10 shrink-0 place-items-center rounded-full text-foreground-tertiary",
+											"grid shrink-0 place-items-center rounded-full text-foreground-tertiary",
+											compact ? "size-8" : "size-10",
 											"transition-colors hover:bg-background-neutral-faded hover:text-foreground-neutral",
 											"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-neutral/70",
 											"animate-in fade-in-0 zoom-in-95 duration-150",
@@ -767,7 +777,7 @@ export const SearchQueryBar = ({
 										<X size={17} />
 									</button>
 								)}
-								<Kbd className="hidden h-7 px-2 text-xs sm:inline-flex">
+								<Kbd className={cn("hidden h-7 px-2 text-xs", !compact && "sm:inline-flex")}>
 									{isMac ? "\u2318K" : "Ctrl+K"}
 								</Kbd>
 							</div>

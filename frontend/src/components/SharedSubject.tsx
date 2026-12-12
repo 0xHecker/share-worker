@@ -22,7 +22,8 @@ export const presentationMeta = (presentation: SharedPresentation, saves: number
 		if (presentation.spots.length === 1) return `Place${where}`;
 		return `${plural(presentation.spots.length, "place")}${where}`;
 	}
-	return `Collection · ${plural(saves, "save")}`;
+	void saves;
+	return "Collection";
 };
 
 const linkClass =
@@ -37,7 +38,7 @@ function SpotCard({ spot, wide, keepRhythm }: { spot: SharedSpot; wide: boolean;
 	return (
 		<article
 			className={cn(
-				"flex flex-col overflow-hidden rounded-semi bg-background-neutral shadow-[0_1px_4px_0_var(--shadow-card-color)]",
+				"flex w-full flex-col overflow-hidden rounded-semi bg-background-neutral shadow-[0_1px_4px_0_var(--shadow-card-color)]",
 				wide && "sm:flex-row",
 			)}
 		>
